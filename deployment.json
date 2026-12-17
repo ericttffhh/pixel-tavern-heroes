@@ -1,0 +1,40 @@
+{
+  "network": "testnet",
+  "contractId": "CCRJWLE3NPUAYSOH4RXPR74HXLPFKXQHHZE3KKUU6CBHP6MUWEAZJ5M3",
+  "deployer": "GARFRZXF74VQVWGFTAYUWMJSNKRNKAHPYTYTT63BWYRALOI2OVU7VF5H",
+  "uploadTx": "7835a1684aaef79f980699dd0db750edc96ea63bb422e7af51f1e8185af18c29",
+  "createTx": "7da4dfc5600b7c159784da74c1861a113b25d4e8ef2fa2abb26e7ed76dcb1200",
+  "registerTx": "4f4149c42e00ac94d00b9ecf27ad816ec08754f9751d808e37a3f0d66bdf7fd8",
+  "questTx": "337f569ab2e1533504402d5ee5b79995152929ae1799fe95325e07d26cbb989f",
+  "questResult": {
+    "gold_gained": 0,
+    "hero": {
+      "gold": 0,
+      "last_quest_day": "20804",
+      "level": 1,
+      "losses": 1,
+      "name": "Ericqw",
+      "streak": 1,
+      "wins": 0,
+      "xp": 4
+    },
+    "monster": "Slime",
+    "monster_power": 6,
+    "roll": 5,
+    "won": false,
+    "xp_gained": 4
+  },
+  "leaderboard": [
+    {
+      "gold": 0,
+      "level": 1,
+      "losses": 1,
+      "name": "Ericqw",
+      "player": "GARFRZXF74VQVWGFTAYUWMJSNKRNKAHPYTYTT63BWYRALOI2OVU7VF5H",
+      "streak": 1,
+      "wins": 0,
+      "xp": 4
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet/contract/CCRJWLE3NPUAYSOH4RXPR74HXLPFKXQHHZE3KKUU6CBHP6MUWEAZJ5M3"
+}
