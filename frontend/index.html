@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Tavern Heroes — Stellar Testnet</title>
+<style>
+  body { background:#14101f; color:#f2e9d8; font-family:"Courier New",monospace; margin:0; padding:24px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { color:#ffd75e; text-shadow:3px 3px 0 #7a4a00; letter-spacing:1px; }
+  .card { background:#211a33; border:3px solid #4a3a6b; box-shadow:6px 6px 0 #000; padding:16px; margin:16px 0; }
+  button { background:#ffd75e; color:#14101f; border:3px solid #000; box-shadow:4px 4px 0 #000;
+           font-family:inherit; font-weight:bold; padding:10px 16px; cursor:pointer; }
+  button:active { transform:translate(2px,2px); box-shadow:2px 2px 0 #000; }
+  input { background:#14101f; color:#f2e9d8; border:2px solid #4a3a6b; padding:9px; font-family:inherit; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { padding:8px; border-bottom:1px solid #4a3a6b; text-align:left; }
+  th { color:#ffd75e; }
+  .muted { color:#a99bc4; font-size:13px; word-break:break-all; }
+  #log { white-space:pre-wrap; min-height:40px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔️ Pixel Tavern Heroes</h1>
+  <p>An on-chain daily-quest RPG on <b>Stellar testnet</b> (Soroban).
+     Register a hero, roll a d20 against a monster once per UTC day,
+     earn XP &amp; gold, build your streak, climb the leaderboard.</p>
+  <p class="muted">Contract: <span id="contractId">CCRJWLE3NPUAYSOH4RXPR74HXLPFKXQHHZE3KKUU6CBHP6MUWEAZJ5M3</span><br>
+     Network: Test SDF Network ; September 2015 · RPC: soroban-testnet.stellar.org</p>
+
+  <div class="card">
+    <h2>Play</h2>
+    <p class="muted">Writes need a Stellar wallet (Freighter/Varial) on testnet.
+       No wallet? Use the CLI commands in the README — same contract.</p>
+    <input id="heroName" placeholder="Hero name" maxlength="24">
+    <button id="registerBtn">Register hero</button>
+    <button id="questBtn">Daily quest 🎲</button>
+    <p id="log"></p>
+  </div>
+
+  <div class="card">
+    <h2>🏆 Leaderboard (live from testnet)</h2>
+    <button id="refreshBtn">Refresh</button>
+    <table>
+      <thead><tr><th>#</th><th>Hero</th><th>Lv</th><th>XP</th><th>Gold</th><th>W–L</th><th>Streak</th></tr></thead>
+      <tbody id="board"><tr><td colspan="7">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script type="module">
+import {
+  rpc, Contract, TransactionBuilder, Networks, Account, BASE_FEE,
+  Address, nativeToScVal, scValToNative,
+} from "https://esm.sh/@stellar/stellar-sdk@14";
+
+const CONTRACT_ID = "CCRJWLE3NPUAYSOH4RXPR74HXLPFKXQHHZE3KKUU6CBHP6MUWEAZJ5M3";
+const RPC_URL = "https://soroban-testnet.stellar.org";
+// Any funded testnet account works as the simulation source (read-only).
+const SIM_SOURCE = "GARFRZXF74VQVWGFTAYUWMJSNKRNKAHPYTYTT63BWYRALOI2OVU7VF5H";
+const server = new rpc.Server(RPC_URL);
+const contract = new Contract(CONTRACT_ID);
+const log = (m) => { document.getElementById("log").textContent = m; };
+
+async function simulate(method, ...args) {
+  const account = new Account(SIM_SOURCE, "0");
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE, networkPassphrase: Networks.TESTNET,
+  }).addOperation(contract.call(method, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+async function refresh() {
+  const tbody = document.getElementById("board");
+  try {
+    const entries = await simulate("leaderboard");
+    tbody.innerHTML = entries.length ? "" :
+      '<tr><td colspan="7">No heroes yet — be the first!</td></tr>';
+    entries.forEach((e, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${i + 1}</td><td>${e.name}</td><td>${e.level}</td>` +
+        `<td>${e.xp}</td><td>${e.gold}</td><td>${e.wins}–${e.losses}</td><td>${e.streak}🔥</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7">Failed to load: ${err.message}</td></tr>`;
+  }
+}
+
+async function walletAddress() {
+  if (!window.freighterApi) throw new Error("No Freighter/Varial wallet found. Use the CLI in the README instead.");
+  const { address } = await window.freighterApi.getAddress();
+  return address;
+}
+
+async function invoke(method, buildArgs) {
+  const address = await walletAddress();
+  const account = await server.getAccount(address);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE, networkPassphrase: Networks.TESTNET,
+  }).addOperation(contract.call(method, ...buildArgs(address))).setTimeout(60).build();
+  const prepared = await server.prepareTransaction(tx);
+  const { signedTxXdr } = await window.freighterApi.signTransaction(prepared.toXDR(), {
+    networkPassphrase: Networks.TESTNET,
+  });
+  const sent = await server.sendTransaction(
+    TransactionBuilder.fromXDR(signedTxXdr, Networks.TESTNET));
+  log(`Sent ${method}: ${sent.hash} — waiting…`);
+  let res = await server.getTransaction(sent.hash);
+  while (res.status === "NOT_FOUND") {
+    await new Promise(r => setTimeout(r, 2000));
+    res = await server.getTransaction(sent.hash);
+  }
+  if (res.status !== "SUCCESS") throw new Error(`Transaction ${res.status}`);
+  const value = scValToNative(res.returnValue);
+  log(`${method} succeeded!\n${JSON.stringify(value, null, 2)}`);
+  refresh();
+}
+
+document.getElementById("refreshBtn").onclick = refresh;
+document.getElementById("registerBtn").onclick = () =>
+  invoke("register", (addr) => [
+    new Address(addr).toScVal(),
+    nativeToScVal(document.getElementById("heroName").value || "Hero", { type: "string" }),
+  ]).catch(e => log(e.message));
+document.getElementById("questBtn").onclick = () =>
+  invoke("daily_quest", (addr) => [new Address(addr).toScVal()])
+    .catch(e => log(e.message));
+
+document.getElementById("contractId").textContent = CONTRACT_ID;
+refresh();
+</script>
+</body>
+</html>
